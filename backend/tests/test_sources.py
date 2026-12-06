@@ -1,6 +1,12 @@
 import unittest
 
-from sources import AsuraAdapter, MangaPillAdapter, SourceError, WebtoonAdapter, adapter_for_url
+from backend.sources import (
+    AsuraAdapter,
+    MangaPillAdapter,
+    SourceError,
+    WebtoonAdapter,
+    adapter_for_url,
+)
 
 
 class Response:

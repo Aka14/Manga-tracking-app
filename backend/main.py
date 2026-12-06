@@ -134,3 +134,9 @@ def legacy_rereads(user_id: str = Depends(current_user_id)): return {"re_reads":
 def legacy_new(user_id: str = Depends(current_user_id)): return {"new_chapters": build_library(user_id)["new_chapters"]}
 @app.get("/")
 def health(): return {"status": "ok"}
+
+
+if __name__ == "__main__":
+    import uvicorn
+
+    uvicorn.run(app, host="0.0.0.0", port=int(os.getenv("PORT", "8000")))
