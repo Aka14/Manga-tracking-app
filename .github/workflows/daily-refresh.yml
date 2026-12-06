@@ -1,0 +1,30 @@
+name: Daily chapter refresh
+
+on:
+  schedule:
+    - cron: "17 9 * * *"
+  workflow_dispatch:
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Wake API and refresh stale series
+        env:
+          BACKEND_URL: ${{ secrets.BACKEND_URL }}
+          REFRESH_SECRET: ${{ secrets.REFRESH_SECRET }}
+        run: |
+          test -n "$BACKEND_URL"
+          test -n "$REFRESH_SECRET"
+          for attempt in 1 2 3 4 5; do
+            code=$(curl --silent --show-error --output response.json --write-out "%{http_code}" \
+              --max-time 180 --request POST \
+              --header "X-Refresh-Secret: $REFRESH_SECRET" \
+              "${BACKEND_URL%/}/api/admin/refresh-stale") || code=000
+            cat response.json 2>/dev/null || true
+            if [ "$code" = "200" ]; then exit 0; fi
+            sleep $((attempt * 15))
+          done
+          echo "Refresh endpoint failed after five attempts" >&2
+          exit 1

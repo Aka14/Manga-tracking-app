@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useCallback, useEffect, useState } from "react";
 import "./App.css";
 import Navbar from "./components/navbar.jsx";
 import { Route, Routes, useLocation } from "react-router-dom";
@@ -10,126 +10,59 @@ import SignUp from "./pages/SignUp.jsx";
 import { API_URL } from "./config/index.js";
 import { createClient } from "@supabase/supabase-js";
 
-const supabase = createClient(
-  import.meta.env.VITE_SUPABASE_URL,
-  import.meta.env.VITE_SUPABASE_PUBLISHABLE_DEFAULT_KEY,
-);
+const supabase = createClient(import.meta.env.VITE_SUPABASE_URL, import.meta.env.VITE_SUPABASE_PUBLISHABLE_DEFAULT_KEY);
 
 function App() {
-  const [newChapters, setNewChapters] = useState([]);
-  const [savedManga, setSavedManga] = useState([]);
-  const [reReads, setReReads] = useState([]);
+  const [library, setLibrary] = useState({ saved_manga: [], re_reads: [], new_chapters: [] });
   const [loading, setLoading] = useState(false);
-  const [dataFetched, setDataFetched] = useState(false); // Track if data has been fetched
+  const [refreshing, setRefreshing] = useState(false);
+  const [message, setMessage] = useState("");
+  const [dataFetched, setDataFetched] = useState(false);
   const location = useLocation();
 
+  const requestLibrary = useCallback(async (refresh = false) => {
+    const { data: { session }, error } = await supabase.auth.getSession();
+    if (error || !session) throw new Error("Please sign in again.");
+    const response = await fetch(`${API_URL}library${refresh ? "/refresh" : ""}`, {
+      method: refresh ? "POST" : "GET",
+      headers: { Authorization: `Bearer ${session.access_token}`, "Content-Type": "application/json" },
+    });
+    const payload = await response.json();
+    if (!response.ok) throw new Error(payload.detail || "Could not load your library.");
+    setLibrary(payload);
+    setDataFetched(true);
+    return payload;
+  }, []);
+
   useEffect(() => {
-    async function fetchAllData() {
-      try {
-        setLoading(true);
-        const {
-          data: { session },
-          error: sessionError,
-        } = await supabase.auth.getSession();
+    const protectedRoute = location.pathname !== "/" && location.pathname !== "/sign-up";
+    if (!protectedRoute || dataFetched) return;
+    setLoading(true);
+    requestLibrary().catch((error) => setMessage(error.message)).finally(() => setLoading(false));
+  }, [location.pathname, dataFetched, requestLibrary]);
 
-        if (sessionError || !session) {
-          console.log("No active session");
-          setLoading(false);
-          return;
-        }
+  const refresh = async () => {
+    setRefreshing(true); setMessage("");
+    try {
+      const payload = await requestLibrary(true);
+      const result = payload.refresh;
+      setMessage(result?.processed ? `Updated ${result.succeeded} series${result.failed ? `; ${result.failed} failed and kept cached data` : ""}.` : "Your cache is already current.");
+    } catch (error) { setMessage(error.message); }
+    finally { setRefreshing(false); }
+  };
 
-        const token = session.access_token;
-
-        const [newChaptersRes, savedMangaRes, reReadsRes] = await Promise.all([
-          fetch(`${API_URL}get-new-chapters`, {
-            headers: {
-              "Content-Type": "application/json; charset=UTF-8",
-              Authorization: `Bearer ${token}`,
-            },
-          }),
-          fetch(`${API_URL}get-saved-manga`, {
-            headers: {
-              "Content-Type": "application/json; charset=UTF-8",
-              Authorization: `Bearer ${token}`,
-            },
-          }),
-          fetch(`${API_URL}get-re-reads`, {
-            headers: {
-              "Content-Type": "application/json; charset=UTF-8",
-              Authorization: `Bearer ${token}`,
-            },
-          }),
-        ]);
-
-        const [newChaptersData, savedMangaData, reReadsData] =
-          await Promise.all([
-            newChaptersRes.json(),
-            savedMangaRes.json(),
-            reReadsRes.json(),
-          ]);
-
-        console.log("newChaptersData", newChaptersData);
-        console.log("savedMangaData", savedMangaData);
-        console.log("reReadsData", reReadsData);
-
-        setNewChapters(newChaptersData.new_chapters || []);
-        setSavedManga(savedMangaData.saved_manga || []);
-        setReReads(reReadsData.re_reads || []);
-        setDataFetched(true);
-
-        console.log("Fetched all data:", {
-          newChaptersData,
-          savedMangaData,
-          reReadsData,
-        });
-      } catch (err) {
-        console.error("Failed to fetch data:", err);
-      } finally {
-        setLoading(false);
-      }
-    }
-
-    const justLoggedIn = location.state?.justLoggedIn;
-    const isProtectedRoute =
-      location.pathname !== "/" && location.pathname !== "/sign-up";
-
-    // Fetch on mount if on protected route, or when justLoggedIn changes
-    if (isProtectedRoute && !dataFetched) {
-      fetchAllData();
-    }
-  }, [location.pathname, dataFetched]); // Remove location.state from dependencies
-
-  return (
-    <div className="min-h-screen pt-15 px-10">
-      {location.pathname !== "/" && location.pathname !== "/sign-up" && (
-        <div className="flex items-center justify-between">
-          <Navbar />
-        </div>
-      )}
-
-      <div className="container">
-        {loading ? (
-          <div className="flex items-center justify-center h-screen">
-            <p className="text-xl">Loading...</p>
-          </div>
-        ) : (
-          <Routes>
-            <Route path="" element={<Login />} />
-            <Route path="/sign-up" element={<SignUp />} />
-            <Route
-              path="/new-chapters"
-              element={<NewChapters data={newChapters} />}
-            />
-            <Route
-              path="/saved-manga"
-              element={<SavedManga data={savedManga} />}
-            />
-            <Route path="/re-reads" element={<ReReads data={reReads} />} />
-          </Routes>
-        )}
-      </div>
+  const isProtected = location.pathname !== "/" && location.pathname !== "/sign-up";
+  return <div className="min-h-screen pt-15 px-10">
+    {isProtected && <div className="flex items-center justify-between gap-4"><Navbar /><button className="rounded bg-blue-600 px-4 py-2 text-white disabled:opacity-60" onClick={refresh} disabled={refreshing}>{refreshing ? "Refreshing…" : "Refresh chapters"}</button></div>}
+    {message && <p className="my-4 rounded bg-slate-800 p-3 text-white" role="status">{message}</p>}
+    <div className="container">{loading ? <div className="flex items-center justify-center h-screen"><p className="text-xl">Loading cached library…</p></div> :
+      <Routes>
+        <Route path="" element={<Login />} /><Route path="/sign-up" element={<SignUp />} />
+        <Route path="/new-chapters" element={<NewChapters data={library.new_chapters} />} />
+        <Route path="/saved-manga" element={<SavedManga data={library.saved_manga} onChanged={requestLibrary} />} />
+        <Route path="/re-reads" element={<ReReads data={library.re_reads} onChanged={requestLibrary} />} />
+      </Routes>}
     </div>
-  );
+  </div>;
 }
-
 export default App;

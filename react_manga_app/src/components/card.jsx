@@ -1,5 +1,4 @@
 import React from "react";
-import { BASE_URL } from "../config/index";
 
 const Card = ({
   manga_name,
@@ -19,14 +18,14 @@ const Card = ({
       <p className="font-bold text-xl">{manga_name}</p>
       <p className="text-md">{current_chapter}</p>
       <a
-        href={`${BASE_URL + chapter_url}`}
+        href={chapter_url}
         target="_blank"
         rel="noopener noreferrer"
         onClick={(e) => e.stopPropagation()}
       >
         <img
           className="h-85 rounded-2xl py-2 object-cover"
-          src={cover}
+          src={cover || "/vite.svg"}
           alt={`Cover image for ${manga_name}`}
         />
       </a>

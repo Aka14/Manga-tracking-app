@@ -8,10 +8,11 @@ const supabase = createClient(
   "sb_publishable_DUtOZlMRIusJ-Wknan_Q6w_Z3uOnDVv",
 );
 
-export default function ReReads({ data}) {
+export default function ReReads({ data, onChanged }) {
   console.log("hello");
   console.log("data", data);
   const [mangaList, setMangaList] = useState(data || []);
+  useEffect(() => setMangaList(data || []), [data]);
 
   const [contextMenu, setContextMenu] = useState({
     visible: false,
@@ -29,7 +30,6 @@ export default function ReReads({ data}) {
 
         if (sessionError || !session) {
           console.log("No active session");
-          setLoading(false);
           return;
         }
     const token = session.access_token;
@@ -37,7 +37,6 @@ export default function ReReads({ data}) {
     
     try {
       console.log("Token exists:", !!token);
-      console.log("Token:", token);
       
       if (!token) {
         console.error("No auth token found!");
@@ -46,18 +45,12 @@ export default function ReReads({ data}) {
         return;
       }
       
-      console.log(`Calling API at ${API_URL}/remove-manga`);
-      const response = await fetch(`${API_URL}remove-manga`, {
-        method: 'POST',
+      const response = await fetch(`${API_URL}library/items/reread/${manga.id}`, {
+        method: 'DELETE',
         headers: {
           'Authorization': `Bearer ${token}`,
           'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          manga_name: manga.name,
-          db_name: "reReads",
-          userId: session.user.id
-        })
+        }
       });
       console.log("Response body:", response.body);
       console.log("Response status:", response.status);
@@ -66,6 +59,7 @@ export default function ReReads({ data}) {
 
       if (response.ok) {
         setMangaList((prev) => prev.filter((m) => m.name !== manga.name));
+        onChanged?.();
         console.log("Manga deleted successfully");
       } else {
         console.error("Failed to delete manga:", result);
@@ -89,7 +83,7 @@ export default function ReReads({ data}) {
     });
   };
 
-  const handleClickAnywhere = (e) => {
+  const handleClickAnywhere = () => {
     console.log("Click anywhere", contextMenu.visible);
     if (contextMenu.visible) {
       setContextMenu({

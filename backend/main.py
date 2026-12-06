@@ -1,190 +1,136 @@
-import re
-from urllib import request
-from fastapi import FastAPI, Request
-from fastapi.middleware.cors import CORSMiddleware
-from bs4 import BeautifulSoup
-import requests
-import webbrowser
+from __future__ import annotations
+import asyncio, os
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timedelta, timezone
+from typing import Literal
 from dotenv import load_dotenv
-import os
-from jose import jwt
-import supabase
-from supabase import create_client, Client
-from supabase.lib.client_options import ClientOptions
-from pydantic import BaseModel
-from uuid import UUID
-from mangapill_scraping import find_latest_chapter
-from API_functions import get_manga_cover
+from fastapi import Depends, FastAPI, Header, HTTPException, Request
+from fastapi.middleware.cors import CORSMiddleware
+from pydantic import BaseModel, HttpUrl
+from supabase import create_client
+from sources import SourceError, adapter_for_source, adapter_for_url
 
 load_dotenv()
-app = FastAPI()
-mangadex_key = os.getenv("MANGADEX_API_KEY")
-supabase_url = os.getenv("SUPABASE_URL")
-supabase_key = os.getenv("SUPABASE_KEY")
-service_role_key = os.getenv("SUPABASE_ROLE_KEY")
+SUPABASE_URL, SERVICE_KEY = os.getenv("SUPABASE_URL"), os.getenv("SUPABASE_ROLE_KEY")
+REFRESH_SECRET = os.getenv("REFRESH_SECRET")
+REFRESH_HOURS, REFRESH_WORKERS = int(os.getenv("REFRESH_HOURS", "24")), int(os.getenv("REFRESH_WORKERS", "6"))
+if not SUPABASE_URL or not SERVICE_KEY:
+    raise RuntimeError("SUPABASE_URL and SUPABASE_ROLE_KEY are required")
+supabase = create_client(SUPABASE_URL, SERVICE_KEY)
+app = FastAPI(title="Manga Tracker API", version="2.0")
+origins = [v.strip() for v in os.getenv("ALLOWED_ORIGINS", "http://localhost:5173").split(",") if v.strip()]
+app.add_middleware(CORSMiddleware, allow_origins=origins, allow_credentials=False, allow_methods=["*"], allow_headers=["*"])
 
+class LibraryItemCreate(BaseModel):
+    chapter_url: HttpUrl
+    list_type: Literal["saved", "reread"] = "saved"
 
+def current_user_id(request: Request):
+    scheme, _, token = request.headers.get("authorization", "").partition(" ")
+    if scheme.lower() != "bearer" or not token:
+        raise HTTPException(401, "Bearer token required")
+    try:
+        return str(supabase.auth.get_user(token).user.id)
+    except Exception as exc:
+        raise HTTPException(401, "Invalid or expired token") from exc
 
-app.add_middleware(
-    CORSMiddleware,
-#     allow_origins= [
-#     "http://localhost",
-#     "http://localhost:5173",
-#     "http://127.0.0.1:5173",
-#     "https://www.mangapill.com",
-#     "http://www.mangapill.com"
-# ],
-    allow_credentials=False,
-    allow_methods=["*"],
-    allow_headers=["*"],
-    allow_origins=["*"],
-)
+def table_for(list_type): return "saved_manga" if list_type == "saved" else "reReads"
 
-base_url = "https://www.mangapill.com"
+def series_map(ids):
+    if not ids: return {}
+    rows = supabase.table("series_sources").select("*").in_("id", list(ids)).execute().data
+    return {str(row["id"]): row for row in rows}
 
-class ChapterData(BaseModel):
-    chapter_link: str
-    userId: str
+def serialize(row, series):
+    series = series or {}
+    return {"id": str(row["id"]), "series_id": str(row.get("series_id")) if row.get("series_id") else None,
+        "source": series.get("source", "mangapill"), "name": series.get("title") or row.get("name"),
+        "current_chapter": str(row.get("current_chapter", "")), "chapter_url": row.get("chapter_link"),
+        "latest_chapter": series.get("latest_chapter"), "latest_chapter_url": series.get("latest_chapter_url"),
+        "cover_link": series.get("cover_url") or row.get("cover_link"), "cache_updated_at": series.get("last_successful_check"),
+        "refresh_status": "error" if series.get("last_error") else "ok", "refresh_error": series.get("last_error")}
 
-class DeleteData(BaseModel):
-    manga_name: str
-    db_name: str
-    userId: str
+def build_library(user_id):
+    saved = supabase.table("saved_manga").select("*").eq("user_id", user_id).execute().data
+    rereads = supabase.table("reReads").select("*").eq("user_id", user_id).execute().data
+    lookup = series_map({r.get("series_id") for r in saved + rereads if r.get("series_id")})
+    saved_items = [serialize(row, lookup.get(str(row.get("series_id")))) for row in saved]
+    reread_items = [serialize(row, lookup.get(str(row.get("series_id")))) for row in rereads]
+    new_items = [i for i in saved_items if i["latest_chapter"] and i["current_chapter"].lower() != str(i["latest_chapter"]).lower()]
+    return {"saved_manga": saved_items, "re_reads": reread_items, "new_chapters": new_items}
 
-@app.post('/api/get-data')
-async def get_token(token: Request):
-    data = await token.json()
-    token = data.get("token")
-    try: 
-        response = supabase.auth.get_user(token)
-    except Exception as e:
-        print(f"Error: {e}")
-        print("Invalid or expired token")
-    return {"recieved": token}
+def upsert_series(metadata):
+    now = datetime.now(timezone.utc).isoformat()
+    payload = {"source": metadata.source, "canonical_url": metadata.canonical_url, "title": metadata.title,
+        "cover_url": metadata.cover_url, "latest_chapter": metadata.latest_chapter, "latest_chapter_url": metadata.latest_chapter_url,
+        "last_attempted_check": now, "last_successful_check": now, "last_error": None}
+    return supabase.table("series_sources").upsert(payload, on_conflict="source,canonical_url").execute().data[0]
 
-supabase = create_client(supabase_url, service_role_key)
+def stale(row):
+    if not row.get("last_successful_check"): return True
+    checked = datetime.fromisoformat(row["last_successful_check"].replace("Z", "+00:00"))
+    return checked < datetime.now(timezone.utc) - timedelta(hours=REFRESH_HOURS)
 
-def save_manga_to_db(userId, manga_data, manga_url, db_name="saved_manga"):
-    manga_name = manga_data[0]
-    current_chapter = manga_data[1]
-    manga_cover = get_manga_cover(manga_name)
-    print("DEBUG userId:", userId, type(userId))
-    print(db_name)
-    print(find_chapter(manga_name, manga_url, current_chapter))
-    supabase.table(db_name).insert(
-        {
-        "user_id": str(userId),
-        "name": manga_name,
-        "chapter_link": find_chapter(manga_name, manga_url, current_chapter),
-        "current_chapter": current_chapter,
-        "cover_link": manga_cover
-    }
-    ).execute()
+def refresh_one(series):
+    now = datetime.now(timezone.utc).isoformat()
+    try:
+        chapter, url = adapter_for_source(series["source"]).refresh(series["canonical_url"])
+        supabase.table("series_sources").update({"latest_chapter": chapter, "latest_chapter_url": url,
+            "last_attempted_check": now, "last_successful_check": now, "last_error": None}).eq("id", series["id"]).execute()
+        return True
+    except Exception as exc:
+        supabase.table("series_sources").update({"last_attempted_check": now, "last_error": str(exc)[:500]}).eq("id", series["id"]).execute()
+        return False
 
-def duplicate_check(collection, manga_name):
-    for manga in collection:
-        if manga_name == manga['name']:
-            return True
-    return False
+async def refresh_many(rows):
+    loop = asyncio.get_running_loop()
+    with ThreadPoolExecutor(max_workers=REFRESH_WORKERS) as pool:
+        return await asyncio.gather(*(loop.run_in_executor(pool, refresh_one, row) for row in rows))
 
-def save_manga(manga_list, manga_name, chapter_link,current_chapter=1):
-    manga_cover = get_manga_cover(manga_name)
-    manga = {
-        "name": manga_name,
-        "current_chapter": current_chapter,
-        "chapter_url": chapter_link,
-        "latest_chapter": None,
-        "latest_chapter_url":None,
-        "cover_link": manga_cover
-    }
-    if duplicate_check(manga_list, manga_name) == False:
-        manga_list.append(manga)
-    return manga
+@app.get("/api/library")
+def get_library(user_id: str = Depends(current_user_id)): return build_library(user_id)
 
-def get_manga_from_js(chapter_link):
-    page = requests.get(chapter_link)
-    soup = BeautifulSoup(page.text, features="html.parser")
-    result = soup.find(id="top").get_text()
-    print(result)
-    name = result.split(" Chapter ")
-    print(name[0])
-    return [name[0], float(name[1])]
+@app.post("/api/library/items", status_code=201)
+def add_item(data: LibraryItemCreate, user_id: str = Depends(current_user_id)):
+    try: metadata = adapter_for_url(str(data.chapter_url)).parse_chapter(str(data.chapter_url))
+    except SourceError as exc: raise HTTPException(422, str(exc)) from exc
+    except Exception as exc: raise HTTPException(502, f"Source could not be read: {exc}") from exc
+    series, table = upsert_series(metadata), table_for(data.list_type)
+    if supabase.table(table).select("id").eq("user_id", user_id).eq("series_id", series["id"]).execute().data:
+        raise HTTPException(409, "Series is already in this list")
+    row = {"user_id": user_id, "series_id": series["id"], "name": metadata.title,
+        "chapter_link": metadata.current_chapter_url, "current_chapter": metadata.current_chapter, "cover_link": metadata.cover_url}
+    return serialize(supabase.table(table).insert(row).execute().data[0], series)
 
-@app.post('/api/get-current-link')
-async def get_link(data: ChapterData):
-    link = data.chapter_link
-    userId = data.userId
-    print("link", link)
-    manga_data = get_manga_from_js(link)
-    print(manga_data)
-    save_manga_to_db(userId, manga_data, link, "saved_manga")
-    return {"recieved": link}
+@app.delete("/api/library/items/{list_type}/{item_id}")
+def remove_item(list_type: Literal["saved", "reread"], item_id: str, user_id: str = Depends(current_user_id)):
+    table = table_for(list_type)
+    if not supabase.table(table).select("id").eq("id", item_id).eq("user_id", user_id).execute().data:
+        raise HTTPException(404, "Library item not found")
+    supabase.table(table).delete().eq("id", item_id).eq("user_id", user_id).execute()
+    return {"status": "deleted"}
 
-@app.post('/api/get-re-read-link')
-async def get_link(data: ChapterData):
-    link = data.chapter_link
-    userId = data.userId
-    print(userId)
-    manga_data = get_manga_from_js(link)
-    print(manga_data)
-    save_manga_to_db(userId, manga_data, "reReads")
-    return {"recieved": link}
+@app.post("/api/library/refresh")
+async def refresh_library(user_id: str = Depends(current_user_id)):
+    refs = supabase.table("saved_manga").select("series_id").eq("user_id", user_id).execute().data
+    rows = [row for row in series_map({r.get("series_id") for r in refs if r.get("series_id")}).values() if stale(row)]
+    results = await refresh_many(rows)
+    response = build_library(user_id)
+    response["refresh"] = {"processed": len(rows), "succeeded": sum(results), "failed": len(results) - sum(results)}
+    return response
 
-@app.post("/api/remove-manga")
-def remove_manga(data: DeleteData):
-    userId = data.userId
-    manga_name = data.manga_name
-    print("removing", manga_name)
-    db_name = data.db_name
-    print("removing from db", db_name)
-    supabase.table(db_name).delete().eq("user_id", userId).eq("name", manga_name).execute()
-    return {"status": "success"}
+@app.post("/api/admin/refresh-stale")
+async def refresh_all(x_refresh_secret: str | None = Header(None)):
+    if not REFRESH_SECRET or x_refresh_secret != REFRESH_SECRET: raise HTTPException(401, "Invalid refresh secret")
+    rows = [row for row in supabase.table("series_sources").select("*").execute().data if stale(row)]
+    results = await refresh_many(rows)
+    return {"processed": len(rows), "succeeded": sum(results), "failed": len(results) - sum(results)}
 
 @app.get("/api/get-saved-manga")
-def get_saved_manga(request: Request):
-    auth = request.headers.get("authorization")
-    token = auth.split(" ")[1]
-    userId = supabase.auth.get_user(token).user.id
-    saved_manga = []
-    table = supabase.table("saved_manga").select("*").eq("user_id", userId).execute()
-    for manga in table.data:
-        save_manga(saved_manga, manga['name'], manga["chapter_link"], manga['current_chapter'])   
-    # print(saved_manga
-    return {"saved_manga": saved_manga}
-
+def legacy_saved(user_id: str = Depends(current_user_id)): return {"saved_manga": build_library(user_id)["saved_manga"]}
 @app.get("/api/get-re-reads")
-def get_re_reads(request: Request):
-    auth = request.headers.get("authorization")
-    token = auth.split(" ")[1]
-    userId = supabase.auth.get_user(token).user.id
-    re_reads = []
-    table = supabase.table("reReads").select("*").eq("user_id", userId).execute()
-    for manga in table.data:
-        save_manga(re_reads, manga['name'], manga["chapter_link"], manga['current_chapter'])
-    return {"re_reads": re_reads}
-
+def legacy_rereads(user_id: str = Depends(current_user_id)): return {"re_reads": build_library(user_id)["re_reads"]}
 @app.get("/api/get-new-chapters")
-def get_new_chapters(request: Request):
-    print("newchaps")
-    new_chapters = []
-    auth = request.headers.get("authorization")
-    token = auth.split(" ")[1]
-    userId = supabase.auth.get_user(token).user.id
-    saved_manga = supabase.table("saved_manga").select("*").eq("user_id", userId).execute()
-    for manga in saved_manga.data:
-        latest = find_latest_chapter(manga['chapter_link'])
-        manga['latest_chapter'] = latest[0]
-        manga['latest_chapter_url'] = latest[1]
-        if latest[0] != manga['chapter_link'].split("/")[-1].split("-")[-1]:
-            new_chapters.append(manga)
-    print(new_chapters)
-    return {"new_chapters": new_chapters}
-
+def legacy_new(user_id: str = Depends(current_user_id)): return {"new_chapters": build_library(user_id)["new_chapters"]}
 @app.get("/")
-def read_root():
-    return {"Hello": "Manga App!"}
-
-if __name__ == "__main__":
-    import uvicorn
-    uvicorn.run(app, host="0.0.0.0", port=8000)
-
+def health(): return {"status": "ok"}

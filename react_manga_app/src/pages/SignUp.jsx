@@ -1,8 +1,5 @@
-import useSignIn from "react-auth-kit/hooks/useSignIn";
-import { useLocation } from "react-router-dom";
 import React from "react";
 import { createClient } from "@supabase/supabase-js";
-import { useEffect } from "react";
 
 const supabase = createClient(
   "https://rwljtpxwkrwlhblvrfkv.supabase.co",
@@ -13,33 +10,21 @@ export default function SignUp() {
   const [email, setEmail] = React.useState("");
   const [username, setUsername] = React.useState("");
   const [password, setPassword] = React.useState("");
-  const [userData, setUserData] = React.useState("");
 
   async function handleSignUp() {
-    console.log(email)
-    console.log(password)
     const {data, error} = await supabase.auth.signUp({
         email: email, 
-        password: password
+        password: password,
+        options: { data: { username } }
     })
 
     if(error){
-        alert("Error signing up:")
+        alert(`Error signing up: ${error.message}`)
     }
     else{
-        setUserData(data);
         console.log(data);
     }
 }
-
-  useEffect(() => {
-    async function checkData() {
-      const { data, error } = await supabase.auth.getSession();
-      setUserData(data);
-      console.log(data)
-    }
-    checkData();
-  }, []);
 
   return (
     <section className="">

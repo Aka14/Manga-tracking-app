@@ -1,10 +1,6 @@
-import useSignIn from "react-auth-kit/hooks/useSignIn";
-import { useLocation } from "react-router-dom";
 import React from "react";
 import { useNavigate } from "react-router-dom";
 import { createClient } from "@supabase/supabase-js";
-import { useEffect } from "react";
-import { API_URL } from "../config/index.js";
 
 
 const supabase = createClient(
@@ -15,57 +11,21 @@ const supabase = createClient(
 export default function Login() {
   const [email, setEmail] = React.useState("");
   const [password, setPassword] = React.useState("");
-  const [userData, setUserData] = React.useState("");
   const navigate = useNavigate();
 
-  useEffect(() => {
-    async function checkData() {
-      const { data, error } = await supabase.auth.getSession();
-      setUserData(data);
-    }
-    checkData();
-  }, []);
-
   async function handleLogin() {
-    console.log(email)
-    console.log(password)
-     const {data, error} = await supabase.auth.signInWithPassword({
+     const { error } = await supabase.auth.signInWithPassword({
         email: email, 
         password: password
     })
 
     if(error){
-        alert("Error logging in:")
+        alert(`Error logging in: ${error.message}`)
     }
     else{
-        setUserData(data);
-        const {data: {session}, error} = await supabase.auth.getSession();
-        try {
-          const response = await fetch(`${API_URL}get-data`, {
-            method: 'POST', 
-            headers: {
-              'Content-Type': 'application/json',
-            },
-            body: JSON.stringify({token: session.access_token}),
-          });
-
-          if (!response.ok) {
-            throw new Error(`HTTP error! status: ${response.status}`);
-          }
-          const responseData = await response.json();
-          console.log('token sent:', responseData);
-          console.log(session.access_token);
-        } catch (error) {
-          console.error('Error:', error);
-  }
         navigate("/saved-manga", {state: {justLoggedIn: true}});
     }
   }
-  async function handleLogout() {
-     const {data, error} = await supabase.auth.signOut();
-     setUserData(null);
-  }
-
   return (
     <section className="">
       <div className="flex flex-col items-center justify-center px-6 py-8 mx-auto md:h-200 lg:py-0">
