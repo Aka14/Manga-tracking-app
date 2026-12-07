@@ -1,12 +1,6 @@
 import React from "react";
 import { useNavigate } from "react-router-dom";
-import { createClient } from "@supabase/supabase-js";
-
-
-const supabase = createClient(
-  "https://rwljtpxwkrwlhblvrfkv.supabase.co",
-  "sb_publishable_DUtOZlMRIusJ-Wknan_Q6w_Z3uOnDVv"
-);
+import { supabase } from "../lib/supabase.js";
 
 export default function Login() {
   const [email, setEmail] = React.useState("");
@@ -14,7 +8,7 @@ export default function Login() {
   const navigate = useNavigate();
 
   async function handleLogin() {
-     const { error } = await supabase.auth.signInWithPassword({
+     const { data, error } = await supabase.auth.signInWithPassword({
         email: email, 
         password: password
     })
@@ -22,7 +16,7 @@ export default function Login() {
     if(error){
         alert(`Error logging in: ${error.message}`)
     }
-    else{
+    else if (data.session) {
         navigate("/saved-manga", {state: {justLoggedIn: true}});
     }
   }

@@ -8,9 +8,7 @@ import ReReads from "./pages/ReReads.jsx";
 import Login from "./pages/Login.jsx";
 import SignUp from "./pages/SignUp.jsx";
 import { API_URL } from "./config/index.js";
-import { createClient } from "@supabase/supabase-js";
-
-const supabase = createClient(import.meta.env.VITE_SUPABASE_URL, import.meta.env.VITE_SUPABASE_PUBLISHABLE_DEFAULT_KEY);
+import { supabase } from "./lib/supabase.js";
 
 function App() {
   const [library, setLibrary] = useState({ saved_manga: [], re_reads: [], new_chapters: [] });
@@ -53,7 +51,7 @@ function App() {
 
   const isProtected = location.pathname !== "/" && location.pathname !== "/sign-up";
   return <div className="min-h-screen pt-15 px-10">
-    {isProtected && <div className="flex items-center justify-between gap-4"><Navbar /><button className="rounded bg-blue-600 px-4 py-2 text-white disabled:opacity-60" onClick={refresh} disabled={refreshing}>{refreshing ? "Refreshing…" : "Refresh chapters"}</button></div>}
+    {isProtected && <div><Navbar /><button className="fixed right-200 top-5 z-20 h-10 rounded-full bg-[#2c2c2c] px-4 font-medium text-white transition-colors hover:bg-gray-700 disabled:cursor-not-allowed disabled:opacity-60 dark:bg-white dark:text-black dark:hover:bg-gray-300" onClick={refresh} disabled={refreshing}>{refreshing ? "Refreshing…" : "Refresh chapters"}</button></div>}
     {message && <p className="my-4 rounded bg-slate-800 p-3 text-white" role="status">{message}</p>}
     <div className="container">{loading ? <div className="flex items-center justify-center h-screen"><p className="text-xl">Loading cached library…</p></div> :
       <Routes>

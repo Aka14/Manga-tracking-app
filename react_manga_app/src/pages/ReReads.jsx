@@ -1,12 +1,7 @@
 import { useState, useEffect } from "react";
 import Card from "../components/card.jsx";
-import { createClient } from "@supabase/supabase-js";
 import { API_URL } from "../config/index.js";
-
-const supabase = createClient(
-  "https://rwljtpxwkrwlhblvrfkv.supabase.co",
-  "sb_publishable_DUtOZlMRIusJ-Wknan_Q6w_Z3uOnDVv",
-);
+import { supabase } from "../lib/supabase.js";
 
 export default function ReReads({ data, onChanged }) {
   console.log("hello");
@@ -20,7 +15,27 @@ export default function ReReads({ data, onChanged }) {
     y: 0,
     manga: null,
     confirming: false,
+    renaming: false,
+    draftName: "",
   });
+
+  const handleRename = async (manga, name) => {
+    const { data: { session } } = await supabase.auth.getSession();
+    if (!session) return;
+    const response = await fetch(`${API_URL}library/items/reread/${manga.id}`, {
+      method: "PATCH",
+      headers: { Authorization: `Bearer ${session.access_token}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ name }),
+    });
+    const result = await response.json();
+    if (!response.ok) {
+      console.error("Failed to rename manga:", result);
+      return;
+    }
+    setMangaList((items) => items.map((item) => item.id === manga.id ? result : item));
+    setContextMenu({ visible: false, x: 0, y: 0, manga: null, confirming: false, renaming: false, draftName: "" });
+    onChanged?.();
+  };
 
   const handleDelete = async (manga) => {
     const {
@@ -76,10 +91,12 @@ export default function ReReads({ data, onChanged }) {
     console.log("Right click detected!", manga);
     setContextMenu({
       visible: true,
-      x: e.clientX - 580,
-      y: e.clientY - 130,
+      x: Math.min(e.clientX, window.innerWidth - 224),
+      y: Math.min(e.clientY, window.innerHeight - 160),
       manga,
       confirming: false,
+      renaming: false,
+      draftName: manga.name,
     });
   };
 
@@ -103,6 +120,7 @@ export default function ReReads({ data, onChanged }) {
           <Card
             key={index}
             manga_name={manga.name}
+            series_id={manga.series_id}
             cover={manga.cover_link}
             current_chapter={"Chapter " + manga.current_chapter}
             chapter_url={manga.chapter_url}
@@ -112,20 +130,40 @@ export default function ReReads({ data, onChanged }) {
       </div>
       {contextMenu.visible && (
         <div
-          className="absolute bg-gray-800  rounded-md z-50 w-36"
+          className="fixed bg-gray-800 rounded-md z-50 w-56"
           style={{ top: contextMenu.y, left: contextMenu.x }}
           onClick={(e) => e.stopPropagation()}
         >
-          {!contextMenu.confirming ? (
-            <button
-              className="px-4 py-2 hover:bg-red-500 hover:text-black w-full text-left rounded-md text-white"
-              onClick={(e) => {
-                e.stopPropagation();
-                setContextMenu((prev) => ({ ...prev, confirming: true }));
-              }}
-            >
-              Remove Manga
-            </button>
+          {contextMenu.renaming ? (
+            <form className="flex flex-col gap-2 p-2" onSubmit={(e) => {
+              e.preventDefault();
+              handleRename(contextMenu.manga, contextMenu.draftName);
+            }}>
+              <input
+                autoFocus
+                maxLength={120}
+                className="rounded bg-white px-2 py-1 text-black"
+                value={contextMenu.draftName}
+                onChange={(e) => setContextMenu((prev) => ({ ...prev, draftName: e.target.value }))}
+              />
+              <div className="flex gap-2">
+                <button type="submit" className="flex-1 rounded bg-[#dfd0b8] px-2 py-1 text-black">Save</button>
+                <button type="button" className="flex-1 rounded border border-gray-400 px-2 py-1 text-white" onClick={() => setContextMenu((prev) => ({ ...prev, renaming: false }))}>Cancel</button>
+              </div>
+            </form>
+          ) : !contextMenu.confirming ? (
+            <div className="flex flex-col">
+              <button className="w-full rounded-md px-4 py-2 text-left text-white hover:bg-gray-600" onClick={() => setContextMenu((prev) => ({ ...prev, renaming: true }))}>Rename Manga</button>
+              <button
+                className="w-full rounded-md px-4 py-2 text-left text-white hover:bg-red-500 hover:text-black"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setContextMenu((prev) => ({ ...prev, confirming: true }));
+                }}
+              >
+                Remove Manga
+              </button>
+            </div>
           ) : (
             <div className="flex flex-col p-2">
               <span className="text-sm mb-2">

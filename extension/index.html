@@ -7,12 +7,15 @@
     <style>
       body {
         width: 380px;
-        height: 500px;
+        min-height: 300px;
         background-color: #2c2c2c;
         margin: 0;
         display: flex;
         flex-direction: column;
         align-items: center;
+      }
+      [hidden] {
+        display: none !important;
       }
       h1 {
         text-align: center;
@@ -23,7 +26,7 @@
       .container {
         display: flex;
         flex-direction: column; /* stack items vertically */
-        align-items: left; /* center horizontally */
+        align-items: center;
         gap: 15px; /* space between items */
       }
       .item {
@@ -43,6 +46,32 @@
         height: 60px;
         border-radius: 15px;
       }
+      #rereadConfirmation {
+        width: 320px;
+        color: #dfd0b8;
+        text-align: center;
+        padding-bottom: 20px;
+      }
+      .confirmation-actions {
+        display: flex;
+        justify-content: center;
+        gap: 10px;
+        margin-top: 14px;
+      }
+      .confirmation-actions button {
+        width: 130px;
+        height: 42px;
+        border-radius: 9999px;
+      }
+      #addBookmark,
+      #confirmReread {
+        color: #000;
+      }
+      #cancelReread {
+        color: #dfd0b8;
+        background-color: transparent;
+        border: 1px solid #dfd0b8;
+      }
     </style>
   </head>
   
@@ -52,33 +81,19 @@
       <p id="status" style="color: #dfd0b8" role="status"></p>
       <div class="item">
         <img
-          src="/assets/kakashi-hatake-anime-character-reading-a-book-6qCys9H8_t-removebg-preview.png"
+          src="/assets/maomao.png"
           width="150"
           height="150"
-          alt="currentImg"
-        />
-        <button id="addCurrent" style="margin-left: 50px">
-          Save to current reads
-        </button>
-      </div>
-      <div class="item">
-        <img
-          src="/assets/download-removebg-preview.png"
-          width="200"
-          height="200"
           alt="bookmarkImg"
         />
-        <button id="addBookmark">Bookmark</button>
+        <button id="addBookmark">Bookmark chapter</button>
       </div>
-      <div class="item">
-        <img
-          src="/assets/mqdefault-removebg-preview.png"
-          width="200"
-          height="100"
-          alt="reReadImg"
-          style="margin-bottom: 10px;"
-        />
-        <button id="addReRead">Save to re-reads</button>
+      <div id="rereadConfirmation" hidden>
+        <p id="rereadMessage"></p>
+        <div class="confirmation-actions">
+          <button id="confirmReread">Start reread</button>
+          <button id="cancelReread">Cancel</button>
+        </div>
       </div>
     </div>
     <script src="config.js"></script>

@@ -1,9 +1,14 @@
 import React from "react";
+import { API_URL } from "../config/index.js";
 
-const fallbackCover = `${import.meta.env.BASE_URL}vite.svg`;
+const coverUrl = (seriesId, cover) => {
+  if (seriesId) return `${API_URL}covers/${encodeURIComponent(seriesId)}`;
+  return cover || null;
+};
 
 const Card = ({
   manga_name,
+  series_id,
   cover,
   current_chapter,
   chapter_url,
@@ -26,14 +31,11 @@ const Card = ({
         onClick={(e) => e.stopPropagation()}
       >
         <img
-          className="h-85 rounded-2xl py-2 object-cover"
-          src={cover || fallbackCover}
+          className="h-85 w-full rounded-2xl py-2 object-cover"
+          src={coverUrl(series_id, cover) || undefined}
           alt={`Cover image for ${manga_name}`}
-          referrerPolicy="no-referrer"
           onError={(event) => {
-            if (event.currentTarget.src !== new URL(fallbackCover, window.location.origin).href) {
-              event.currentTarget.src = fallbackCover;
-            }
+            event.currentTarget.hidden = true;
           }}
         />
       </a>

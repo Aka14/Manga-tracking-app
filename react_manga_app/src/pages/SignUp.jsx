@@ -1,10 +1,5 @@
 import React from "react";
-import { createClient } from "@supabase/supabase-js";
-
-const supabase = createClient(
-  "https://rwljtpxwkrwlhblvrfkv.supabase.co",
-  "sb_publishable_DUtOZlMRIusJ-Wknan_Q6w_Z3uOnDVv"
-);
+import { supabase } from "../lib/supabase.js";
 
 export default function SignUp() {
   const [email, setEmail] = React.useState("");

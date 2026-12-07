@@ -9,6 +9,29 @@ def normalize_title(title):
     title = re.sub(r"\s*\(.*?\)", "", title)
     return title.strip()
 
+def get_english_title(manga_name):
+    """Return MangaDex's English title, preserving the supplied title on failure."""
+    try:
+        response = requests.get(
+            "https://api.mangadex.org/manga",
+            params={"title": normalize_title(manga_name), "limit": 1},
+            timeout=REQUEST_TIMEOUT,
+        )
+        response.raise_for_status()
+        matches = response.json().get("data", [])
+        if not matches:
+            return manga_name
+        attributes = matches[0].get("attributes", {})
+        english_title = attributes.get("title", {}).get("en")
+        if not english_title:
+            english_title = next(
+                (title["en"] for title in attributes.get("altTitles", []) if title.get("en")),
+                None,
+            )
+        return english_title or manga_name
+    except (requests.RequestException, KeyError, TypeError, ValueError):
+        return manga_name
+
 def get_manga_cover(manga_name):
     try:
         base_mangadex_url = "https://api.mangadex.org"
