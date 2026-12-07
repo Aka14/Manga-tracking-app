@@ -25,10 +25,11 @@ class SourceAdapterTests(unittest.TestCase):
     def test_mangapill_decimal_chapter(self):
         chapter = "https://www.mangapill.com/chapters/42-100/foo-chapter-12.5"
         series = "https://www.mangapill.com/manga/42"
-        adapter = MangaPillAdapter(Session({chapter: '<h1 id="top">Foo Chapter 12.5</h1>', series: '<div id="chapters"><a href="/chapters/42-200/foo-chapter-13">Chapter 13</a></div>'}))
+        adapter = MangaPillAdapter(Session({chapter: '<meta property="og:image" content="/covers/foo.jpg"><h1 id="top">Foo Chapter 12.5</h1>', series: '<div id="chapters"><a href="/chapters/42-200/foo-chapter-13">Chapter 13</a></div>'}))
         result = adapter.parse_chapter(chapter)
         self.assertEqual((result.title, result.current_chapter, result.latest_chapter), ("Foo", "12.5", "13"))
         self.assertEqual(result.latest_chapter_url, "https://www.mangapill.com/chapters/42-200/foo-chapter-13")
+        self.assertEqual(result.cover_url, "https://www.mangapill.com/covers/foo.jpg")
 
     def test_asura_page(self):
         chapter, series = "https://asurascans.com/series/foo/chapter/7", "https://asurascans.com/series/foo"

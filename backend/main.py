@@ -9,6 +9,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, HttpUrl
 from supabase import create_client
 from sources import SourceError, adapter_for_source, adapter_for_url
+from API_functions import get_manga_cover
 
 load_dotenv()
 SUPABASE_URL, SERVICE_KEY = os.getenv("SUPABASE_URL"), os.getenv("SUPABASE_ROLE_KEY")
@@ -62,8 +63,10 @@ def build_library(user_id):
 def upsert_series(metadata):
     now = datetime.now(timezone.utc).isoformat()
     payload = {"source": metadata.source, "canonical_url": metadata.canonical_url, "title": metadata.title,
-        "cover_url": metadata.cover_url, "latest_chapter": metadata.latest_chapter, "latest_chapter_url": metadata.latest_chapter_url,
+        "latest_chapter": metadata.latest_chapter, "latest_chapter_url": metadata.latest_chapter_url,
         "last_attempted_check": now, "last_successful_check": now, "last_error": None}
+    if metadata.cover_url:
+        payload["cover_url"] = metadata.cover_url
     return supabase.table("series_sources").upsert(payload, on_conflict="source,canonical_url").execute().data[0]
 
 def stale(row):
@@ -95,6 +98,8 @@ def add_item(data: LibraryItemCreate, user_id: str = Depends(current_user_id)):
     try: metadata = adapter_for_url(str(data.chapter_url)).parse_chapter(str(data.chapter_url))
     except SourceError as exc: raise HTTPException(422, str(exc)) from exc
     except Exception as exc: raise HTTPException(502, f"Source could not be read: {exc}") from exc
+    if not metadata.cover_url:
+        metadata.cover_url = get_manga_cover(metadata.title)
     series, table = upsert_series(metadata), table_for(data.list_type)
     if supabase.table(table).select("id").eq("user_id", user_id).eq("series_id", series["id"]).execute().data:
         raise HTTPException(409, "Series is already in this list")

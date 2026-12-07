@@ -41,6 +41,21 @@ def clean_title(value: str) -> str:
     return re.sub(r"\s+", " ", re.sub(r"\s+(?:chapter|episode|ep\.?).*$", "", value, flags=re.I)).strip(" |-\n\t")
 
 
+def cover_from(soup: BeautifulSoup, page_url: str) -> str | None:
+    """Return an absolute cover URL from common metadata and cover elements."""
+    for selector, attribute in (
+        ('meta[property="og:image"]', "content"),
+        ('meta[name="twitter:image"]', "content"),
+        ('img[class*="cover"]', "src"),
+        ('img[class*="poster"]', "src"),
+    ):
+        element = soup.select_one(selector)
+        value = element.get(attribute) if element else None
+        if value:
+            return urljoin(page_url, value)
+    return None
+
+
 class Adapter(ABC):
     source: str
 
@@ -88,8 +103,8 @@ class MangaPillAdapter(Adapter):
             raise SourceError("Invalid Mangapill chapter URL")
         canonical = f"https://www.mangapill.com/manga/{match.group(1)}"
         latest, latest_url = self.refresh(canonical)
-        cover = soup.select_one('meta[property="og:image"]')
-        return SeriesMetadata(self.source, clean_title(text), chapter_from(text), response.url, canonical, latest, latest_url, cover.get("content") if cover else None)
+        cover = cover_from(soup, response.url)
+        return SeriesMetadata(self.source, clean_title(text), chapter_from(text), response.url, canonical, latest, latest_url, cover)
 
 
 class AsuraAdapter(Adapter):
@@ -118,8 +133,8 @@ class AsuraAdapter(Adapter):
         if not canonical or "chapter" in urlparse(canonical).path.lower():
             canonical = urljoin(response.url, series_link["href"]) if series_link else re.sub(r"/chapter[^/?#]*.*$", "", response.url, flags=re.I)
         latest, latest_url = self.refresh(canonical)
-        cover = soup.select_one('meta[property="og:image"]')
-        return SeriesMetadata(self.source, clean_title(text), chapter_from(text + " " + response.url), response.url, canonical, latest, latest_url, cover.get("content") if cover else None)
+        cover = cover_from(soup, response.url)
+        return SeriesMetadata(self.source, clean_title(text), chapter_from(text + " " + response.url), response.url, canonical, latest, latest_url, cover)
 
 
 class WebtoonAdapter(Adapter):
@@ -147,8 +162,8 @@ class WebtoonAdapter(Adapter):
         default_path = re.sub(r"/viewer/?$", "/list", urlparse(response.url).path)
         canonical = urljoin(response.url, list_link["href"]) if list_link else f"https://www.webtoons.com{default_path}?title_no={title_no}"
         latest, latest_url = self.refresh(canonical)
-        cover = soup.select_one('meta[property="og:image"]')
-        return SeriesMetadata(self.source, clean_title(title), episode_no, response.url, canonical, latest, latest_url, cover.get("content") if cover else None)
+        cover = cover_from(soup, response.url)
+        return SeriesMetadata(self.source, clean_title(title), episode_no, response.url, canonical, latest, latest_url, cover)
 
 
 ADAPTER_TYPES = [MangaPillAdapter, AsuraAdapter, WebtoonAdapter]

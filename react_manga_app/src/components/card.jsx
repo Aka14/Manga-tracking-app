@@ -1,5 +1,7 @@
 import React from "react";
 
+const fallbackCover = `${import.meta.env.BASE_URL}vite.svg`;
+
 const Card = ({
   manga_name,
   cover,
@@ -25,8 +27,14 @@ const Card = ({
       >
         <img
           className="h-85 rounded-2xl py-2 object-cover"
-          src={cover || "/vite.svg"}
+          src={cover || fallbackCover}
           alt={`Cover image for ${manga_name}`}
+          referrerPolicy="no-referrer"
+          onError={(event) => {
+            if (event.currentTarget.src !== new URL(fallbackCover, window.location.origin).href) {
+              event.currentTarget.src = fallbackCover;
+            }
+          }}
         />
       </a>
     </div>
