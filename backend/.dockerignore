@@ -1,0 +1,13 @@
+.env
+.env.*
+newEnv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.coverage
+htmlcov/
+.git/
+.gitignore
+tests/
+migrations/
+commands.txt
