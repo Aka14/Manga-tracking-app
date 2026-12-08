@@ -22,7 +22,13 @@ if not SUPABASE_URL or not SERVICE_KEY:
     raise RuntimeError("SUPABASE_URL and SUPABASE_ROLE_KEY are required")
 supabase = create_client(SUPABASE_URL, SERVICE_KEY)
 app = FastAPI(title="Manga Tracker API", version="2.0")
-origins = [v.strip() for v in os.getenv("ALLOWED_ORIGINS", "http://localhost:5173").split(",") if v.strip()]
+origins = sorted({
+    "http://localhost:5173",
+    "http://127.0.0.1:5173",
+    "https://chapterly.site",
+    "https://www.chapterly.site",
+    *(v.strip().rstrip("/") for v in os.getenv("ALLOWED_ORIGINS", "").split(",") if v.strip()),
+})
 app.add_middleware(CORSMiddleware, allow_origins=origins, allow_credentials=False, allow_methods=["*"], allow_headers=["*"])
 
 class LibraryItemCreate(BaseModel):
