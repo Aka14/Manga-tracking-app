@@ -13,5 +13,5 @@
   },
   "action": { },
   "permissions": ["storage", "scripting", "tabs"],
-  "host_permissions": ["http://127.0.0.1:8000/*", "http://localhost:8000/*", "https://manga-tracking-app.onrender.com/*", "*://*.mangapill.com/chapters/*", "*://*.asurascans.com/*", "*://*.webtoons.com/*"]
+  "host_permissions": ["https://api--manga-app-backend--cm5wkw9t9hmn.code.run/*", "*://*.mangapill.com/chapters/*", "*://*.asurascans.com/*", "*://*.webtoons.com/*"]
 }

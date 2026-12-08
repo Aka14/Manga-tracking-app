@@ -10,7 +10,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - name: Wake API and refresh stale series
+      - name: Refresh stale series
         env:
           BACKEND_URL: ${{ secrets.BACKEND_URL }}
           REFRESH_SECRET: ${{ secrets.REFRESH_SECRET }}
