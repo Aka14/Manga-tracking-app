@@ -21,6 +21,7 @@
    - `VITE_API_URL`, set to the Northflank URL ending in `/api/`
    - `VITE_SUPABASE_URL`
    - `VITE_SUPABASE_PUBLISHABLE_DEFAULT_KEY`
+   - Optional: `VITE_EXTENSION_DOWNLOAD_URL`, set to a Chrome Web Store page or packaged extension ZIP
 8. Update `extension/config.js` and its matching `host_permissions` entry whenever the backend hostname changes, then reload or repackage the extension.
 
 The scheduled workflow runs daily at 09:17 UTC. Its initial `series_sources` query provides external Supabase activity even when no series is stale.

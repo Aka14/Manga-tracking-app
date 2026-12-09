@@ -1,5 +1,5 @@
 import React from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { supabase } from "../lib/supabase.js";
 
 export default function Login() {
@@ -103,12 +103,12 @@ export default function Login() {
               </button>
               <p className="text-sm font-light text-gray-500 dark:text-gray-400">
                 Don’t have an account yet?{" "}
-                <a
-                  href="sign-up"
+                <Link
+                  to="/sign-up"
                   className="font-medium text-primary-600 hover:underline dark:text-[#dfd0b8]"
                 >
                   Sign up
-                </a>
+                </Link>
               </p>
             </div>
           </div>

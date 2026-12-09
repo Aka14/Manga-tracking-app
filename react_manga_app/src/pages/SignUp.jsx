@@ -1,104 +1,62 @@
-import React from "react";
+import { useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
 import { supabase } from "../lib/supabase.js";
 
 export default function SignUp() {
-  const [email, setEmail] = React.useState("");
-  const [username, setUsername] = React.useState("");
-  const [password, setPassword] = React.useState("");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [message, setMessage] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  const navigate = useNavigate();
 
-  async function handleSignUp() {
-    const {data, error} = await supabase.auth.signUp({
-        email: email, 
-        password: password,
-        options: { data: { username } }
-    })
+  async function handleSignUp(event) {
+    event.preventDefault();
+    setMessage("");
+    if (password !== confirmPassword) {
+      setMessage("Passwords do not match.");
+      return;
+    }
+    setSubmitting(true);
+    const { data, error } = await supabase.auth.signUp({ email, password });
+    setSubmitting(false);
+    if (error) {
+      setMessage(error.message);
+      return;
+    }
+    if (data.session) {
+      navigate("/saved-manga", { replace: true });
+      return;
+    }
+    setMessage("Check your email to confirm your account, then log in.");
+  }
 
-    if(error){
-        alert(`Error signing up: ${error.message}`)
-    }
-    else{
-        console.log(data);
-    }
-}
+  const inputClass = "block w-full rounded-lg border border-gray-600 bg-gray-700 p-2.5 text-[#dfd0b8] placeholder-gray-400 focus:border-[#dfd0b8] focus:outline-none";
 
   return (
-    <section className="">
-      <div className="flex flex-col items-center justify-center px-6 py-6 mx-auto md:h-200 lg:py-0">
-        <a
-          href="#"
-          className="flex items-center mb-6 text-2xl font-semibold text-gray-900 dark:text-white"
-        >
-        </a>
-        <div className="w-full bg-white rounded-lg shadow dark:border md:mt-0 sm:max-w-md xl:p-0 dark:bg-[#2c2c2c] dark:[#dfd0b8]">
-          <div className="p-6 space-y-4 md:space-y-6 sm:p-8">
-            <h1 className="text-xl font-bold leading-tight tracking-tight text-gray-900 md:text-2xl dark:text-[#dfd0b8]">
-              Register your account
-            </h1>
-            <form className="space-y-4 md:space-y-6" action="#">
-              <div>
-                <label
-                  for="email"
-                  className="block mb-2 text-sm font-medium text-gray-900 dark:text-[#dfd0b8]"
-                >
-                  Your email
-                </label>
-                <input
-                  type="email"
-                  name="email"
-                  id="email"
-                  class="bg-gray-50 border border-gray-300 text-gray-900 rounded-lg focus:ring-primary-600 focus:border-primary-600 block w-full p-2.5 dark:bg-gray-700 dark:border-gray-600 dark:placeholder-gray-400 dark:text-[#dfd0b8] dark:focus:ring-blue-500 dark:focus:border-blue-500"
-                  placeholder="name@company.com"
-                  required=""
-                  onChange={(e) => setEmail(e.target.value)}
-                ></input>
-              </div>
-              <div>
-                <label
-                  for="email"
-                  className="block mb-2 text-sm font-medium text-gray-900 dark:text-[#dfd0b8]"
-                >
-                  Username
-                </label>
-                <input
-                  type="username"
-                  name="username"
-                  id="username"
-                  class="bg-gray-50 border border-gray-300 text-gray-900 rounded-lg focus:ring-primary-600 focus:border-primary-600 block w-full p-2.5 dark:bg-gray-700 dark:border-gray-600 dark:placeholder-gray-400 dark:text-[#dfd0b8] dark:focus:ring-blue-500 dark:focus:border-blue-500"
-                  placeholder="username"
-                  required=""
-                  onChange={(e) => setUsername(e.target.value)}
-                ></input>
-              </div>
-              <div>
-                <label
-                  for="password"
-                  className="block mb-2 text-sm font-medium text-gray-900 dark:text-[#dfd0b8]"
-                >
-                  Password
-                </label>
-                <input
-                  type="password"
-                  name="password"
-                  id="password"
-                  placeholder="••••••••"
-                  className="bg-gray-50 border border-gray-300 text-gray-900 rounded-lg focus:ring-primary-600 focus:border-primary-600 block w-full p-2.5 dark:bg-gray-700 dark:border-gray-600 dark:placeholder-gray-400 dark:text-[#dfd0b8] dark:focus:ring-blue-500 dark:focus:border-blue-500"
-                  required=""
-                  onChange={(e) => setPassword(e.target.value)}
-                ></input>
-              </div>
-              <div className="flex items-center justify-between">
-              </div>
-              <button
-                type="button"
-                className="w-full text-[#dfd0b8] bg-primary-600 hover:bg-primary-700 focus:ring-4 focus:outline-none focus:ring-primary-300 font-medium rounded-lg text-sm px-5 text-center dark:bg-[primary-600] dark:hover:bg-primary-700 dark:focus:ring-primary-800"
-                onClick={handleSignUp}
-              >
-                Register
-              </button>
-            </form>
+    <main className="flex min-h-[80vh] items-center justify-center px-6 py-10">
+      <div className="w-full max-w-md rounded-2xl border border-gray-700 bg-[#2c2c2c] p-8 shadow-xl">
+        <Link to="/" className="text-2xl font-black text-[#dfd0b8]">Chapterly</Link>
+        <h1 className="mt-6 text-3xl font-bold text-[#dfd0b8]">Create your account</h1>
+        <p className="mt-2 text-gray-400">Start tracking manga and manhwa chapters.</p>
+        <form className="mt-8 space-y-5" onSubmit={handleSignUp}>
+          <div>
+            <label htmlFor="signup-email" className="mb-2 block text-sm font-medium text-[#dfd0b8]">Email</label>
+            <input id="signup-email" type="email" autoComplete="email" required className={inputClass} value={email} onChange={(event) => setEmail(event.target.value)} />
           </div>
-        </div>
+          <div>
+            <label htmlFor="signup-password" className="mb-2 block text-sm font-medium text-[#dfd0b8]">Password</label>
+            <input id="signup-password" type="password" autoComplete="new-password" minLength={6} required className={inputClass} value={password} onChange={(event) => setPassword(event.target.value)} />
+          </div>
+          <div>
+            <label htmlFor="signup-confirm-password" className="mb-2 block text-sm font-medium text-[#dfd0b8]">Confirm password</label>
+            <input id="signup-confirm-password" type="password" autoComplete="new-password" minLength={6} required className={inputClass} value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} />
+          </div>
+          {message && <p className="rounded-lg bg-gray-800 p-3 text-sm text-[#dfd0b8]" role="status">{message}</p>}
+          <button type="submit" disabled={submitting} className="w-full rounded-full bg-[#dfd0b8] px-5 py-3 font-bold text-black hover:bg-white disabled:opacity-60">{submitting ? "Creating account…" : "Register"}</button>
+        </form>
+        <p className="mt-6 text-center text-sm text-gray-400">Already registered? <Link to="/login" className="font-semibold text-[#dfd0b8] hover:underline">Log in</Link></p>
       </div>
-    </section>
+    </main>
   );
 }

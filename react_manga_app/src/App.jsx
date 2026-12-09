@@ -7,6 +7,8 @@ import SavedManga from "./pages/SavedManga.jsx";
 import ReReads from "./pages/ReReads.jsx";
 import Login from "./pages/Login.jsx";
 import SignUp from "./pages/SignUp.jsx";
+import LandingPage from "./pages/LandingPage.jsx";
+import PrivacyPolicy from "./pages/PrivacyPolicy.jsx";
 import { API_URL } from "./config/index.js";
 import { supabase } from "./lib/supabase.js";
 
@@ -59,7 +61,7 @@ function App() {
   }, []);
 
   useEffect(() => {
-    const protectedRoute = location.pathname !== "/" && location.pathname !== "/sign-up";
+    const protectedRoute = !["/", "/login", "/sign-up", "/privacy"].includes(location.pathname);
     if (authLoading || !session || !protectedRoute || dataFetched) return;
     setLoading(true);
     requestLibrary().catch((error) => setMessage(error.message)).finally(() => setLoading(false));
@@ -95,7 +97,7 @@ function App() {
     return <div className="flex min-h-screen items-center justify-center"><p className="text-xl">Restoring session…</p></div>;
   }
 
-  const isProtected = location.pathname !== "/" && location.pathname !== "/sign-up";
+  const isProtected = !["/", "/login", "/sign-up", "/privacy"].includes(location.pathname);
   return <div className="min-h-screen pt-15 px-10">
     {isProtected && session && <div>
       <Navbar />
@@ -107,8 +109,10 @@ function App() {
     {message && <p className="my-4 rounded bg-slate-800 p-3 text-white" role="status">{message}</p>}
     <div className="container">{loading ? <div className="flex h-screen items-center justify-center"><p className="text-xl">Loading cached library…</p></div> :
       <Routes>
-        <Route path="" element={session ? <Navigate to="/saved-manga" replace /> : <Login />} />
+        <Route path="" element={<LandingPage session={session} />} />
+        <Route path="/login" element={session ? <Navigate to="/saved-manga" replace /> : <Login />} />
         <Route path="/sign-up" element={session ? <Navigate to="/saved-manga" replace /> : <SignUp />} />
+        <Route path="/privacy" element={<PrivacyPolicy />} />
         <Route path="/new-chapters" element={session ? <NewChapters data={library.new_chapters} /> : <Navigate to="/" replace />} />
         <Route path="/saved-manga" element={session ? <SavedManga data={library.saved_manga} onChanged={requestLibrary} /> : <Navigate to="/" replace />} />
         <Route path="/re-reads" element={session ? <ReReads data={library.re_reads} onChanged={requestLibrary} /> : <Navigate to="/" replace />} />

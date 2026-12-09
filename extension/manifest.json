@@ -1,17 +1,19 @@
 {
   "manifest_version": 3,
-  "name": "Manga & Manhwa Tracker",
+  "name": "Chapterly bookmarking tool",
   "icons": {
-    "16": "/assets/squirtle1.png",
-    "32": "/assets/squirtle1.png",
-    "48": "/assets/squirtle1.png",
-    "128": "/assets/squirtle1.png"
+    "16": "/assets/mangamark-charcoal-cream-128x128v2.jpg",
+    "32": "/assets/mangamark-charcoal-cream-128x128v2.jpg",
+    "48": "/assets/mangamark-charcoal-cream-128x128v2.jpg",
+    "128": "/assets/mangamark-charcoal-cream-128x128v2.jpg"
   },
   "version": "2.1.0",
-  "background": {
-    "service_worker": "service_worker.js"
+  "action": {
+    "default_popup": "index.html"
   },
-  "action": { },
-  "permissions": ["storage", "scripting", "tabs"],
-  "host_permissions": ["https://api--manga-app-backend--cm5wkw9t9hmn.code.run/*", "*://*.mangapill.com/chapters/*", "*://*.asurascans.com/*", "*://*.webtoons.com/*"]
+  "permissions": ["storage", "activeTab"],
+  "host_permissions": [
+    "https://api--manga-app-backend--cm5wkw9t9hmn.code.run/*",
+    "https://rwljtpxwkrwlhblvrfkv.supabase.co/*"
+  ]
 }
