@@ -1,8 +1,7 @@
 import { Link } from "react-router-dom";
 
-const extensionDownloadUrl =
-  import.meta.env.VITE_EXTENSION_DOWNLOAD_URL ||
-  "https://github.com/Aka14/Manga-tracking-app/archive/refs/heads/main.zip";
+const chromeWebStoreUrl =
+  "https://chromewebstore.google.com/detail/chapterly-bookmarking-too/enkokjffhfllckfhikkobhipmjgoiiin";
 
 const features = [
   {
@@ -32,7 +31,7 @@ export default function LandingPage({ session }) {
           <h1 className="max-w-3xl text-5xl font-black leading-tight text-[#dfd0b8] md:text-7xl">Keep every chapter in its place.</h1>
           <p className="mt-6 max-w-2xl text-lg leading-8 text-gray-300">Chapterly is a lightweight manga and manhwa tracker built around a Chrome extension. Bookmark chapters while reading, follow new releases, and keep rereads separate from your main progress.</p>
           <div className="mt-9 flex flex-wrap justify-center gap-4">
-            <a href={extensionDownloadUrl} className="rounded-full bg-[#dfd0b8] px-6 py-3 font-bold text-black hover:bg-white">Download Chrome extension</a>
+            <a href={chromeWebStoreUrl} target="_blank" rel="noreferrer" className="rounded-full bg-[#dfd0b8] px-6 py-3 font-bold text-black hover:bg-white">Add to Chrome</a>
             {session ? (
               <Link to="/saved-manga" className="rounded-full border border-[#dfd0b8] px-6 py-3 font-bold text-[#dfd0b8] hover:bg-gray-700">Go to library</Link>
             ) : <>
@@ -40,7 +39,7 @@ export default function LandingPage({ session }) {
               <Link to="/login" className="rounded-full border border-[#dfd0b8] px-6 py-3 font-bold text-[#dfd0b8] hover:bg-gray-700">Log in</Link>
             </>}
           </div>
-          <p className="mt-4 text-sm text-gray-400">After downloading, extract the archive and load the <code className="text-[#dfd0b8]">extension</code> folder from Chrome’s Extensions page.</p>
+          <p className="mt-4 text-sm text-gray-400">Install Chapterly directly from the Chrome Web Store.</p>
         </div>
       </section>
 
